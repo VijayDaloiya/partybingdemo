@@ -37,6 +37,9 @@ test('public catalog routes, deep links and admin featured controls',async()=>{
   const base=`http://127.0.0.1:${server.address().port}`;
   try {
     let r=await fetch(base+'/api/products?featured=true');assert.equal((await r.json()).length,3);
+    const prodRes=await fetch(base+'/api/products/birthday-0');assert.equal(prodRes.status,200);assert.equal((await prodRes.json()).name,'Birthday 000');
+    assert.equal((await fetch(base+'/product/birthday-0')).status,200);
+    assert.equal((await fetch(base+'/api/products/non-existent')).status,404);
     r=await fetch(base+'/api/catalog?service=birthday-decoration&page=2');const result=await r.json();assert.equal(result.page,2);assert.equal(result.items.length,12);
     r=await fetch(base+'/services/birthday-decoration?page=2');assert.equal(r.status,200);assert.match(await r.text(),/app.js/);
     r=await fetch(base+'/api/catalog?service=missing');assert.equal(r.status,404);

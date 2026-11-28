@@ -40,12 +40,25 @@ export function makeServer(db) {
           if(directory)content=content.replace('<script type="module" src="/app.js"></script>','');
           const fallback=directory?locationPage(db):(catalogFallback(db,url)?`<noscript>${catalogFallback(db,url)}</noscript>`:'');
           content=content.replace('<div id="app"></div>',`<div id="app">${fallback}</div>`);
-          const publicPage=['/','/packages','/pune-decoration'].includes(p)||p.startsWith('/services/');
+          const productMatch=p.match(/^\/products?\/([^/]+)$/);
+          const publicPage=['/','/packages','/pune-decoration'].includes(p)||p.startsWith('/services/')||Boolean(productMatch);
           if(publicPage){
-            const title=directory?'Balloon decoration in Pune — Localities & enquiries | Party Bing':p.startsWith('/services/')?p.slice(10).replaceAll('-',' ')+' in Pune | Party Bing':'Party Bing | Balloon & birthday decoration in Pune';
-            const description='Explore Party Bing decoration packages in Pune and Pimpri-Chinchwad, including Wakad, Baner and nearby localities. Contact the team to confirm your date and venue.';
+            let title=directory?'Balloon decoration in Pune — Localities & enquiries | Party Bing':p.startsWith('/services/')?p.slice(10).replaceAll('-',' ')+' in Pune | Party Bing':'Party Bing | Balloon & birthday decoration in Pune';
+            let description='Explore Party Bing decoration packages in Pune and Pimpri-Chinchwad, including Wakad, Baner and nearby localities. Contact the team to confirm your date and venue.';
+            let extraHead='';
+            if(productMatch){
+              const prodId=decodeURIComponent(productMatch[1]);
+              const prod=db.prepare('SELECT p.*, s.name as service_name FROM products p LEFT JOIN services s ON s.name=p.service WHERE (p.id=? OR LOWER(p.id)=LOWER(?)) AND p.archived=0').get(prodId,prodId);
+              if(prod){
+                title=`${prod.name} | Party Bing Pune`;
+                description=`${prod.name} in Pune (₹${prod.price.toLocaleString('en-IN')}) - ${prod.description}`;
+                const img=db.prepare('SELECT id FROM product_images WHERE product_id=? ORDER BY position,id LIMIT 1').get(prod.id);
+                const imgUrl=img?siteOrigin()+'/api/images/'+img.id:siteOrigin()+'/logo.jpeg';
+                extraHead=`<meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:image" content="${escape(imgUrl)}"><meta property="og:url" content="${escape(siteOrigin()+'/product/'+prod.id)}">`;
+              }
+            }
             const query=p.startsWith('/services/')&&url.searchParams.get('page')&&url.searchParams.get('page')!=='1'?'?page='+encodeURIComponent(url.searchParams.get('page')):'';
-            content=content.replace(/<title>.*?<\/title>/,`<title>${escape(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${escape(description)}">`).replace('</head>',`<link rel="canonical" href="${escape(siteOrigin()+p+query)}"></head>`);
+            content=content.replace(/<title>.*?<\/title>/,`<title>${escape(title)}</title>`).replace(/<meta name="description" content="[^"]*">/,`<meta name="description" content="${escape(description)}">${extraHead}`).replace('</head>',`<link rel="canonical" href="${escape(siteOrigin()+p+query)}"></head>`);
           }else res.setHeader('X-Robots-Tag','noindex, nofollow');
         }
         const contentType = file.endsWith('.jpeg') ? 'image/jpeg' : file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8';
@@ -96,6 +109,13 @@ export function makeServer(db) {
         return send(201,{ok:true,message:'Thank you. Your review is awaiting approval.'});
       }
       if (p==='/api/products' && method==='GET') return send(200,url.searchParams.get('featured')==='true' ? featuredProducts(db) : db.prepare('SELECT * FROM products WHERE archived=0 AND NOT EXISTS(SELECT 1 FROM services s WHERE s.name=products.service AND s.enabled=0)').all().map(p=>pricedProduct(db,p)));
+      const publicProductMatch=p.match(/^\/api\/products\/([^/]+)$/);
+      if (publicProductMatch && method==='GET') {
+        const prodId=decodeURIComponent(publicProductMatch[1]);
+        const prod=db.prepare('SELECT * FROM products WHERE (id=? OR LOWER(id)=LOWER(?)) AND archived=0 AND NOT EXISTS(SELECT 1 FROM services s WHERE s.name=products.service AND s.enabled=0)').get(prodId,prodId);
+        if(!prod) fail('Product not found.',404);
+        return send(200,pricedProduct(db,prod));
+      }
       if (p==='/api/services' && method==='GET') return send(200,listServices(db));
       if(p==='/api/browse' && method==='GET')return send(200,budgetProducts(db,url.searchParams));
       if (p==='/api/catalog' && method==='GET') return send(200,serviceProducts(db,url.searchParams.get('service'),url.searchParams.get('page') || '1'));
