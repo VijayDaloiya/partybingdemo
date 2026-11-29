@@ -14,6 +14,7 @@ test('minimal enquiries snapshot every selection, save the identical WhatsApp me
   assert.equal(row.phone,'+919876543210');assert.equal(row.status,'new');assert.equal(row.amount,5000);assert.deepEqual(row.addons,data.addons);assert.equal(row.custom_addon,data.custom_addon);
   const url=new URL(result.whatsapp_url);assert.equal(url.hostname,'wa.me');assert.equal(url.pathname,'/'+businessWhatsApp);assert.equal(url.searchParams.get('text'),row.message);
   assert.match(row.message,/Photography, Magic Show/);assert.match(row.message,/Blue balloon arch/);
+  assert.match(row.message,/https:\/\/partybing\.in\/product\/prod/);
   assert.equal(createEnquiry(db,data).id,result.id);assert.equal(listEnquiries(db).length,1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM customer_interactions').get().n,1);
   assert.equal(db.prepare('SELECT marketing_consent FROM customers').get().marketing_consent,0);
