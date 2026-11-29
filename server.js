@@ -37,7 +37,7 @@ export function makeServer(db) {
           const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
           content=content.toString();
           const directory=p==='/pune-decoration';
-          if(directory)content=content.replace('<script type="module" src="/app.js"></script>','');
+          if(directory)content=content.replace(/<script type="module" src="\/app\.js.*?"><\/script>/,'');
           const fallback=directory?locationPage(db):(catalogFallback(db,url)?`<noscript>${catalogFallback(db,url)}</noscript>`:'');
           content=content.replace('<div id="app"></div>',`<div id="app">${fallback}</div>`);
           const productMatch=p.match(/^\/products?\/([^/]+)$/);
@@ -62,7 +62,7 @@ export function makeServer(db) {
           }else res.setHeader('X-Robots-Tag','noindex, nofollow');
         }
         const contentType = file.endsWith('.jpeg') ? 'image/jpeg' : file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html; charset=utf-8';
-        const cacheControl = file === 'index.html' ? 'no-cache' : 'public, max-age=86400';
+        const cacheControl = file === 'index.html' ? 'no-cache, must-revalidate' : (url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate');
         res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheControl });
         res.end(method === 'HEAD' ? undefined : content);
         return;
